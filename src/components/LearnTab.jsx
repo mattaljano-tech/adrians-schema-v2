@@ -73,7 +73,7 @@ const ConfettiRain = () => {
   );
 };
 
-// --- INTERAKTIV KLOCKA (Uppdaterad med lila tårtbit och minutsiffror) ---
+// --- INTERAKTIV KLOCKA (Fixad tårtbit som följer tummen perfekt) ---
 const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
   const svgRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -148,15 +148,15 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
       >
         <circle cx="140" cy="140" r="135" fill="none" />
         
-        {/* --- LILA TÅRTBITEN --- */}
+        {/* --- LILA TÅRTBITEN (Utan CSS-fördröjning så den inte glitchar) --- */}
         {date.getMinutes() > 0 && (
           <path
             d={getMinuteSlicePath(date.getMinutes())}
-            fill="rgba(168, 85, 247, 0.25)" // Ljuslila fyllning
-            stroke="#a855f7" // Lila kant
+            fill="rgba(168, 85, 247, 0.25)"
+            stroke="#a855f7"
             strokeWidth="2"
             strokeLinejoin="round"
-            className="transition-all duration-100 ease-linear pointer-events-none"
+            className="pointer-events-none" 
           />
         )}
 
@@ -171,7 +171,7 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
           />
         ))}
 
-        {/* --- NYTT: MINUTSIFFROR I KANTEN --- */}
+        {/* --- MINUTSIFFROR I KANTEN --- */}
         {[5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60].map(num => {
           const angle = (num * 6 - 90) * (Math.PI / 180);
           const x = 140 + 120 * Math.cos(angle);
@@ -183,7 +183,7 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
           );
         })}
 
-        {/* Stora timsiffror (något inflyttade till radie 90) */}
+        {/* Stora timsiffror */}
         {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(num => {
           const angle = (num * 30 - 90) * (Math.PI / 180);
           const x = 140 + 90 * Math.cos(angle);
