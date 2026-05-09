@@ -73,7 +73,7 @@ const ConfettiRain = () => {
   );
 };
 
-// --- INTERAKTIV KLOCKA (Endast Medsols & Animerade Pilar) ---
+// --- INTERAKTIV KLOCKA (Visar medsols, men tillåter backning för korrigering) ---
 const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
   const svgRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -98,22 +98,19 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
     if (!isDragging) return;
     const angle = getAngle(e.clientX, e.clientY);
     
-    // Räkna ut hur mycket visaren har rört sig
     let deltaAngle = angle - prevAngleRef.current;
-    
-    // Hantera när klockan passerar kl 12 (0/360 grader)
     if (deltaAngle < -180) deltaAngle += 360;
     else if (deltaAngle > 180) deltaAngle -= 360;
 
-    // --- SPÄRR FÖR BACKNING ---
-    // Om man drar bakåt (negativ delta) avbryter vi direkt!
-    // (-1 är en liten buffert för att touchen inte ska haka upp sig på millimetrar)
-    if (deltaAngle < -1) return; 
-
-    // Kolla om vi drar framåt förbi kl 12 för att lägga på en timme
     let hourDelta = 0;
+    
+    // Går framåt förbi kl 12
     if (prevAngleRef.current > 300 && angle < 60 && deltaAngle > 0) {
       hourDelta = 1;
+    }
+    // Går bakåt förbi kl 12 (t.ex. om han backar från 10:01 till 09:59)
+    else if (prevAngleRef.current < 60 && angle > 300 && deltaAngle < 0) {
+      hourDelta = -1;
     }
     
     prevAngleRef.current = angle; 
