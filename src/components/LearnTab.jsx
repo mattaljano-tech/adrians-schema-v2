@@ -1044,7 +1044,8 @@ const WordGame = () => {
     setShowExp(false);
     const newStreak = streak + 1;
     setStreak(newStreak);
-    if (newStreak >= 5) { 
+    
+    if (newStreak >= 10) {  // <-- Ändrat från 5 till 10
       const nextLvl = level < 3 ? level + 1 : 3;
       saveProgress(nextLvl);
       if (levelUpAudio.current) levelUpAudio.current.play().catch(()=>{});
@@ -1471,7 +1472,7 @@ const GrammarGame = () => {
     const newStreak = streak + 1;
     setStreak(newStreak);
     
-    if (newStreak >= 5) { 
+    if (newStreak >= 10) {  // <-- Ändrat från 5 till 10
       const nextLvl = level < 3 ? level + 1 : 3;
       saveProgress(nextLvl);
       if (levelUpAudio.current) levelUpAudio.current.play().catch(()=>{});
