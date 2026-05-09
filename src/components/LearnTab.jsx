@@ -1264,9 +1264,10 @@ const GrammarGame = () => {
   const [sessionSeconds, setSessionSeconds] = useState(0);
   const [streak, setStreak] = useState(0);
   const [shakeIdx, setShakeIdx] = useState(null);
-  
-  // NYTT: State för att pausa och visa hela meningen
-  const [showExp, setShowExp] = useState(false);
+  const [correctIdxAnim, setCorrectIdxAnim] = useState(null); // <-- NYTT: Håller koll på vilken knapp som ska bli grön
+  
+  // NYTT: State för att pausa och visa hela meningen
+  const [showExp, setShowExp] = useState(false);
   const [currentQ, setCurrentQ] = useState(null);
 
   const levelNames = ["Dåtids-Fixaren", "Svåra Orden", "Grammatik-Bossen"];
@@ -1339,8 +1340,9 @@ const GrammarGame = () => {
       { part1: 'Vi', part2: 'på en stol.', answer: 'satt', wrong: 'sittade', emoji: '🪑' },
       { part1: 'Jag', part2: 'en tröja på mig.', answer: 'hade', wrong: 'hadde', emoji: '👕' }
     ],
-    2: [ 
-      // --- NYA ---
+     
+      2: [
+      { part1: 'Jag har', part2: 'en väldigt spännande bok.', answer: 'läst', wrong: 'läsit', emoji: '📖' },
       { part1: 'Vet du vad som har', part2: 'här inne?', answer: 'hänt', wrong: 'händit', emoji: '🤔' },
       { part1: 'Mamma har', part2: 'nya byxor till mig.', answer: 'köpt', wrong: 'köpit', emoji: '🛍️' },
       { part1: 'Vi har', part2: 'ett högt torn.', answer: 'byggt', wrong: 'byggit', emoji: '🧱' },
@@ -1409,9 +1411,16 @@ const GrammarGame = () => {
 
   const handleCorrect = () => {
     if (successAudio.current) successAudio.current.play().catch(()=>{});
-    // PAUSA OCH VISA HELA MENINGEN!
-    setShowExp(true);
-    speakText(`${currentQ.part1} ${currentQ.answer} ${currentQ.part2}`);
+    
+    // 1. Gör knappen lysande grön!
+    setCorrectIdxAnim(currentQ.correctIdx);
+    
+    // 2. Vänta lite så han hinner njuta av den gröna färgen innan förklaringen kommer
+    setTimeout(() => {
+      setCorrectIdxAnim(null);
+      setShowExp(true);
+      speakText(`${currentQ.part1} ${currentQ.answer} ${currentQ.part2}`);
+    }, 800);
   };
 
   const handleNextQuestion = () => {
@@ -1467,7 +1476,13 @@ const GrammarGame = () => {
                   }`}
                 >
                   <span>Level {lvl}</span>
-                  {isLocked ? <span>🔒</span> : <span className="text-[10px] bg-white/20 px-2 py-1 rounded-md">{levelNames[lvl-1]}</span>}
+                  {isLocked ? (
+                    <span>🔒</span>
+                  ) : unlockedLevel > lvl ? (
+                    <span className="text-2xl drop-shadow-md" title="Klarad!">🥇</span>
+                  ) : (
+                    <span className="text-[10px] bg-white/20 px-2 py-1 rounded-md">{levelNames[lvl-1]}</span>
+                  )}
                 </motion.button>
               );
             })}
@@ -1487,13 +1502,18 @@ const GrammarGame = () => {
             </div>
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2">
-                <span className="text-xl">🔥</span>
-                <div className="flex gap-1 hidden sm:flex">
-                  {[...Array(5)].map((_, i) => (
-                    <div key={i} className={`w-4 h-4 rounded-sm ${i < streak ? 'bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.6)]' : 'bg-white/10'}`}></div>
-                  ))}
+                <span className="text-xl drop-shadow-md">🔥</span>
+                
+                {/* --- NYA RIKTIGA XP-MÄTAREN --- */}
+                <div className="w-24 sm:w-32 h-3 bg-black/40 rounded-full overflow-hidden shadow-inner relative border border-white/10">
+                  <div 
+                    className="absolute top-0 left-0 h-full bg-gradient-to-r from-amber-400 to-yellow-300 transition-all duration-500 ease-out" 
+                    style={{ width: `${(streak / 5) * 100}%` }}
+                  >
+                    <div className="absolute top-0 right-0 bottom-0 w-4 bg-white/30 blur-[2px]"></div>
+                  </div>
                 </div>
-                <span className="text-amber-400 font-black sm:hidden">{streak}/5</span>
+                <span className="text-amber-400 font-black text-xs sm:text-sm ml-2">{streak}/5</span>
               </div>
               <button onClick={() => { saveProgress(unlockedLevel); setGameState('start'); }} className="bg-red-500/20 text-red-300 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-red-500/40 border border-red-500/30 transition-all">
                Avbryt ✖
@@ -1538,11 +1558,15 @@ const GrammarGame = () => {
                       whileHover={{ scale: 1.03 }}
                       whileTap={{ scale: 0.95 }}
                       onClick={() => idx === currentQ.correctIdx ? handleCorrect() : handleWrong(idx)}
-                      className={`flex flex-col items-center justify-center py-6 rounded-2xl border-4 shadow-lg transition-all ${
-                        shakeIdx === idx ? 'bg-red-500 border-red-600 text-white' : 'bg-white border-orange-200 hover:border-orange-400'
+                      className={`flex flex-col items-center justify-center py-6 rounded-2xl border-4 shadow-lg transition-all duration-300 ${
+                        shakeIdx === idx 
+                          ? 'bg-red-500 border-red-600 text-white' 
+                          : correctIdxAnim === idx 
+                            ? 'bg-emerald-500 border-emerald-600 text-white scale-105 shadow-[0_0_20px_rgba(16,185,129,0.6)]' 
+                            : 'bg-white border-orange-200 hover:border-orange-400'
                       }`}
                     >
-                      <span className={`text-2xl font-black uppercase tracking-wider ${shakeIdx === idx ? 'text-white' : 'text-slate-800'}`}>{opt}</span>
+                      <span className={`text-2xl font-black uppercase tracking-wider ${shakeIdx === idx || correctIdxAnim === idx ? 'text-white' : 'text-slate-800'}`}>{opt}</span>
                     </motion.button>
                   ))}
                 </div>
