@@ -873,6 +873,7 @@ const WordGame = () => {
   const [sessionSeconds, setSessionSeconds] = useState(0);
   const [streak, setStreak] = useState(0);
   const [shakeMap, setShakeMap] = useState({});
+  const [correctIdxAnim, setCorrectIdxAnim] = useState(null); // <-- NYTT
   
   // NYTT: State för att pausa 
   const [showExp, setShowExp] = useState(false);
@@ -1015,42 +1016,22 @@ const WordGame = () => {
     generateQuestion(selectedLevel);
   };
 
-  const handleCorrect = () => {
+  const handleCorrect = (idx) => {
     if (successAudio.current) successAudio.current.play().catch(()=>{});
-    setShowExp(true);
+    setCorrectIdxAnim(idx); // Gör sista knappen grön!
     
-    // Läs upp det färdiga resultatet!
-    if (currentQ.type === 'spell') {
-      speakText(`Bra! Du stavade till ${currentQ.word}`);
-    } else {
-      speakText(`${currentQ.text} En ${currentQ.answer}.`);
-    }
+    setTimeout(() => {
+      setCorrectIdxAnim(null);
+      setShowExp(true);
+      if (currentQ.type === 'spell') {
+        speakText(`Bra! Du stavade till ${currentQ.word}`);
+      } else {
+        speakText(`${currentQ.text} En ${currentQ.answer}.`);
+      }
+    }, 800);
   };
 
-  const handleNextQuestion = () => {
-    setShowExp(false);
-    const newStreak = streak + 1;
-    setStreak(newStreak);
-    if (newStreak >= 5) { 
-      // SPARA DIREKT!
-      const nextLvl = level < 3 ? level + 1 : 3;
-      saveProgress(nextLvl);
-
-      if (levelUpAudio.current) levelUpAudio.current.play().catch(()=>{});
-      setGameState('levelup');
-    } else {
-      generateQuestion(level);
-    }
-  };
-
-  const handleWrong = (idx) => {
-    if (showExp) return;
-    if (failAudio.current) failAudio.current.play().catch(()=>{});
-    setShakeMap({ [idx]: true });
-    setTimeout(() => setShakeMap({}), 500);
-    // Inget straff!
-    speakText("Prova igen!");
-  };
+  // ... (Låt handleNextQuestion och handleWrong vara kvar som de är här emellan) ...
 
   const handleSpellClick = (letter, idx) => {
     if (showExp) return;
@@ -1061,8 +1042,13 @@ const WordGame = () => {
       const newSpelled = [...spelledLetters, letter];
       setSpelledLetters(newSpelled);
       speakText(letter); 
+      
       if (newSpelled.join('') === currentQ.word) {
-        handleCorrect();
+        handleCorrect(idx);
+      } else {
+        // Blinkar grönt snabbt för rätt bokstav
+        setCorrectIdxAnim(idx);
+        setTimeout(() => setCorrectIdxAnim(null), 300);
       }
     } else {
       handleWrong(idx);
@@ -1072,24 +1058,25 @@ const WordGame = () => {
   const handleFillClick = (option, idx) => {
     if (showExp) return;
     if (option.w === currentQ.answer) {
-      handleCorrect();
+      handleCorrect(idx);
     } else {
       handleWrong(idx);
     }
   };
 
   return (
-    <div className="relative bg-gradient-to-br from-[#701a75] via-[#86198f] to-[#a21caf] rounded-[2.5rem] p-6 sm:p-8 shadow-[0_15px_50px_rgba(134,25,143,0.4)] border border-fuchsia-400/30 overflow-hidden text-center mb-8">
+    <div className="relative bg-gradient-to-br from-[#701a75] via-[#86198f] to-[#a21caf] rounded-[2.5rem] p-4 sm:p-8 shadow-[0_15px_50px_rgba(134,25,143,0.4)] border border-fuchsia-400/30 overflow-hidden text-center mb-8">
       
+      {/* --- START SKÄRM --- */}
       {gameState === 'start' && (
         <div className="py-8 relative z-10">
           <PremiumEmoji emoji="🔍" className="w-24 h-24 mx-auto mb-6 drop-shadow-[0_0_15px_rgba(255,255,255,0.4)]" />
           <h2 className="text-3xl font-black text-white uppercase tracking-widest mb-2 text-shadow-sm">Ord-Detektiven</h2>
-          <p className="text-fuchsia-200 font-bold text-sm mb-8">
+          <p className="text-fuchsia-200 font-bold text-sm mb-8 px-4">
             {unlockedLevel < 3 ? "Du måste träna på detta mer! Kör en stund varje dag." : "Snyggt jobbat! Men du måste spela för att hålla kunskapen vid liv."}
           </p>
           
-          <div className="flex flex-col gap-3 max-w-xs mx-auto mb-6">
+          <div className="flex flex-col gap-3 max-w-xs mx-auto mb-6 px-2">
             {[1, 2, 3].map((lvl) => {
               const isLocked = lvl > unlockedLevel;
               return (
@@ -1106,7 +1093,13 @@ const WordGame = () => {
                   }`}
                 >
                   <span>Level {lvl}</span>
-                  {isLocked ? <span>🔒</span> : <span className="text-[10px] bg-white/20 px-2 py-1 rounded-md">{levelNames[lvl-1]}</span>}
+                  {isLocked ? (
+                    <PremiumEmoji emoji="🔒" className="w-5 h-5 opacity-60" />
+                  ) : unlockedLevel > lvl ? (
+                    <PremiumEmoji emoji="🥇" className="w-6 h-6 drop-shadow-md" />
+                  ) : (
+                    <span className="text-[10px] bg-white/20 px-2 py-1 rounded-md">{levelNames[lvl-1]}</span>
+                  )}
                 </motion.button>
               );
             })}
@@ -1117,41 +1110,64 @@ const WordGame = () => {
         </div>
       )}
 
+      {/* --- SPEL SKÄRM --- */}
       {gameState === 'playing' && currentQ && (
         <div className="relative z-10">
-          <div className="flex items-center justify-between bg-black/20 rounded-2xl p-3 mb-6 border border-white/10">
-            <div className="flex flex-col items-start">
-              <span className="text-[10px] font-black uppercase tracking-widest text-fuchsia-300">Level {level}</span>
-              <span className="text-sm font-black text-white">{levelNames[level-1]}</span>
+          
+          {/* HEADER (Mobilanpassad) */}
+          <div className="flex items-center justify-between bg-black/20 rounded-2xl p-3 sm:p-4 mb-6 border border-white/10 w-full overflow-hidden gap-2">
+            <div className="flex flex-col items-start min-w-0 flex-1 pr-2">
+              <span className="text-[10px] font-black uppercase tracking-widest text-fuchsia-300 whitespace-nowrap">Level {level}</span>
+              <span className="text-[11px] sm:text-sm font-black text-white truncate w-full text-left">{levelNames[level-1]}</span>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🔥</span>
-                <div className="flex gap-1 hidden sm:flex">
-                  {[...Array(5)].map((_, i) => (
-                    <div key={i} className={`w-4 h-4 rounded-sm ${i < streak ? 'bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.6)]' : 'bg-white/10'}`}></div>
-                  ))}
+            
+            <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <PremiumEmoji emoji="🔥" className="w-5 h-5 sm:w-6 sm:h-6 drop-shadow-md" />
+                
+                {/* Lyxig 3D Gamer XP-Mätare */}
+                <div className="relative w-16 sm:w-32 h-4 sm:h-5 bg-black/60 rounded-full overflow-hidden shadow-[inset_0_3px_6px_rgba(0,0,0,0.5)] border border-white/10 p-[2px]">
+                  <div className={`absolute inset-0 bg-amber-500/10 ${streak > 0 ? 'animate-pulse' : ''}`}></div>
+                  <motion.div 
+                    initial={{ width: 0 }}
+                    animate={{ width: `${(streak / 5) * 100}%` }}
+                    transition={{ type: "spring", stiffness: 60, damping: 12 }}
+                    className="relative h-full bg-gradient-to-r from-orange-600 via-amber-500 to-yellow-300 rounded-full shadow-[0_0_12px_rgba(251,191,36,0.8)] overflow-hidden"
+                  >
+                    <div className="absolute top-0 left-0 right-0 h-[45%] bg-gradient-to-b from-white/60 to-transparent"></div>
+                    <div className="absolute top-0 right-0 bottom-0 w-8 bg-gradient-to-l from-white/80 to-transparent animate-pulse blur-[1px]"></div>
+                  </motion.div>
+                  <div className="absolute inset-y-0 left-0 w-full flex justify-evenly pointer-events-none opacity-50">
+                    <div className="w-px h-full bg-black shadow-[1px_0_0_rgba(255,255,255,0.2)]"></div>
+                    <div className="w-px h-full bg-black shadow-[1px_0_0_rgba(255,255,255,0.2)]"></div>
+                    <div className="w-px h-full bg-black shadow-[1px_0_0_rgba(255,255,255,0.2)]"></div>
+                    <div className="w-px h-full bg-black shadow-[1px_0_0_rgba(255,255,255,0.2)]"></div>
+                  </div>
                 </div>
-                <span className="text-amber-400 font-black sm:hidden">{streak}/5</span>
+
+                <div className="flex items-baseline gap-0.5">
+                  <span className="text-amber-400 font-black text-sm sm:text-lg drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]">{streak}</span>
+                  <span className="text-fuchsia-200/50 font-bold text-[10px] sm:text-xs">/5</span>
+                </div>
               </div>
-              <button onClick={() => { saveProgress(unlockedLevel); setGameState('start'); }} className="bg-red-500/20 text-red-300 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-red-500/40 border border-red-500/30 transition-all">
-                Avbryt ✖
-                </button>
+              
+              <button onClick={() => { saveProgress(unlockedLevel); setGameState('start'); }} className="bg-red-500/20 p-2 sm:p-2.5 rounded-xl hover:bg-red-500/40 border border-red-500/30 transition-all shrink-0">
+                <PremiumEmoji emoji="❌" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              </button>
             </div>
           </div>
 
           {showExp ? (
-            // VISA FÄRDIGT ORD / MENING OCH NÄSTA-KNAPP
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex flex-col items-center justify-center bg-fuchsia-900/60 border-4 border-fuchsia-400 p-6 rounded-3xl mb-6 shadow-inner backdrop-blur-md w-full">
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex flex-col items-center justify-center bg-fuchsia-900/60 border-4 border-fuchsia-400 p-5 sm:p-6 rounded-3xl mb-6 shadow-inner backdrop-blur-md w-full">
               {currentQ.type === 'spell' ? (
                 <>
-                  <PremiumEmoji emoji={currentQ.emoji.replace(/[^a-zA-Z0-9\p{Emoji}]/gu, '') || "❓"} className="w-32 h-32 mx-auto drop-shadow-xl mb-6" />
-                  <h3 className="text-4xl font-black text-white uppercase tracking-widest mb-8">{currentQ.word}</h3>
+                  <PremiumEmoji emoji={currentQ.emoji.replace(/[^a-zA-Z0-9\p{Emoji}]/gu, '') || "❓"} className="w-24 h-24 sm:w-32 sm:h-32 mx-auto drop-shadow-xl mb-4 sm:mb-6" />
+                  <h3 className="text-3xl sm:text-4xl font-black text-white uppercase tracking-widest mb-6">{currentQ.word}</h3>
                 </>
               ) : (
                 <>
-                  <PremiumEmoji emoji={currentQ.emoji} className="w-24 h-24 mx-auto drop-shadow-xl mb-4" />
-                  <p className="text-2xl font-black text-white leading-relaxed drop-shadow-md mb-8 text-center">
+                  <PremiumEmoji emoji={currentQ.emoji} className="w-20 h-20 sm:w-24 sm:h-24 mx-auto drop-shadow-xl mb-4" />
+                  <p className="text-xl sm:text-2xl font-black text-white leading-relaxed drop-shadow-md mb-6 text-center">
                     {currentQ.text} <span className="text-fuchsia-300 underline decoration-4 underline-offset-4">{currentQ.answer}</span>.
                   </p>
                 </>
@@ -1159,27 +1175,26 @@ const WordGame = () => {
               <motion.button
                 whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
                 onClick={handleNextQuestion}
-                className="bg-white text-fuchsia-900 px-10 py-4 rounded-2xl font-black uppercase tracking-widest shadow-xl flex items-center gap-2"
+                className="bg-white text-fuchsia-900 px-6 sm:px-8 py-3 sm:py-4 rounded-2xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-3 w-full sm:w-auto"
               >
-                Nästa fråga ➡️
+                Nästa fråga <PremiumEmoji emoji="➡️" className="w-5 h-5 sm:w-6 sm:h-6" />
               </motion.button>
             </motion.div>
           ) : (
-            // VISA VALEN
             currentQ.type === 'spell' ? (
               <div className="flex flex-col items-center">
                 <button onClick={() => speakText(currentQ.word)} className="active:scale-95 transition-transform mb-6">
-                  <PremiumEmoji emoji={currentQ.emoji.replace(/[^a-zA-Z0-9\p{Emoji}]/gu, '') || "❓"} className="w-32 h-32 mx-auto drop-shadow-xl mb-4" />
-                  <div className="flex gap-2">
+                  <PremiumEmoji emoji={currentQ.emoji.replace(/[^a-zA-Z0-9\p{Emoji}]/gu, '') || "❓"} className="w-24 h-24 sm:w-32 sm:h-32 mx-auto drop-shadow-xl mb-4" />
+                  <div className="flex gap-2 justify-center">
                     {currentQ.word.split('').map((letter, i) => (
-                      <div key={i} className="w-16 h-20 bg-white/10 border-2 border-dashed border-fuchsia-300/50 rounded-2xl flex items-center justify-center text-4xl font-black text-white shadow-inner">
+                      <div key={i} className="w-12 h-16 sm:w-16 sm:h-20 bg-white/10 border-2 border-dashed border-fuchsia-300/50 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl font-black text-white shadow-inner">
                         {spelledLetters[i] || ""}
                       </div>
                     ))}
                   </div>
                 </button>
                 
-                <div className="flex flex-wrap justify-center gap-3 w-full">
+                <div className="flex flex-wrap justify-center gap-2 sm:gap-3 w-full px-2">
                   {currentQ.options.map((letter, idx) => (
                     <motion.button
                       key={idx}
@@ -1189,8 +1204,12 @@ const WordGame = () => {
                       whileTap={{ scale: 0.95 }}
                       onClick={() => handleSpellClick(letter, idx)}
                       disabled={spelledLetters.includes(letter) && currentQ.word.split('').filter(l => l === letter).length <= spelledLetters.filter(l => l === letter).length}
-                      className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl font-black text-3xl shadow-md border disabled:opacity-30 disabled:scale-90 transition-all ${
-                        shakeMap[idx] ? 'bg-red-500 border-red-400 text-white' : 'bg-white text-purple-900 border-fuchsia-100 hover:bg-fuchsia-50'
+                      className={`w-14 h-14 sm:w-20 sm:h-20 rounded-2xl font-black text-2xl sm:text-3xl shadow-md border disabled:opacity-30 disabled:scale-90 transition-all duration-300 ${
+                        shakeMap[idx] 
+                          ? 'bg-red-500 border-red-400 text-white' 
+                          : correctIdxAnim === idx 
+                            ? 'bg-emerald-500 border-emerald-400 text-white scale-105 shadow-[0_0_15px_rgba(16,185,129,0.5)]'
+                            : 'bg-white text-purple-900 border-fuchsia-100 hover:bg-fuchsia-50'
                       }`}
                     >
                       {letter}
@@ -1200,9 +1219,9 @@ const WordGame = () => {
               </div>
             ) : (
               <div className="flex flex-col items-center w-full">
-                <button onClick={() => speakText(currentQ.text)} className="w-full bg-white/10 px-6 py-6 rounded-3xl border border-white/20 mb-8 active:scale-95 transition-transform shadow-inner flex flex-col items-center">
-                  <span className="text-xl sm:text-2xl font-black text-white leading-relaxed drop-shadow-md mb-2">{currentQ.text}</span>
-                  <span className="text-3xl">🔊</span>
+                <button onClick={() => speakText(currentQ.text)} className="w-full bg-white/10 px-4 sm:px-6 py-5 sm:py-6 rounded-3xl border border-white/20 mb-6 active:scale-95 transition-transform shadow-inner flex flex-col items-center gap-4">
+                  <span className="text-lg sm:text-2xl font-black text-white leading-relaxed drop-shadow-md text-center">{currentQ.text}</span>
+                  <PremiumEmoji emoji="🔊" className="w-8 h-8 sm:w-10 sm:h-10 drop-shadow-md" />
                 </button>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full">
@@ -1214,12 +1233,16 @@ const WordGame = () => {
                       whileHover={{ scale: 1.03 }}
                       whileTap={{ scale: 0.95 }}
                       onClick={() => handleFillClick(opt, idx)}
-                      className={`flex flex-col items-center justify-center py-6 rounded-2xl border-4 shadow-lg transition-all ${
-                        shakeMap[idx] ? 'bg-red-500 border-red-600 text-white' : 'bg-white border-fuchsia-200 hover:border-fuchsia-400'
+                      className={`flex flex-col items-center justify-center py-4 sm:py-6 rounded-2xl border-4 shadow-lg transition-all duration-300 ${
+                        shakeMap[idx] 
+                          ? 'bg-red-500 border-red-600 text-white' 
+                          : correctIdxAnim === idx 
+                            ? 'bg-emerald-500 border-emerald-600 text-white scale-105 shadow-[0_0_20px_rgba(16,185,129,0.6)]'
+                            : 'bg-white border-fuchsia-200 hover:border-fuchsia-400'
                       }`}
                     >
-                      <span className="text-5xl mb-3">{opt.e}</span>
-                      <span className={`text-lg sm:text-xl font-black uppercase tracking-wider ${shakeMap[idx] ? 'text-white' : 'text-slate-800'}`}>{opt.w}</span>
+                      <PremiumEmoji emoji={opt.e} className="w-10 h-10 sm:w-12 sm:h-12 mb-2 sm:mb-3" />
+                      <span className={`text-base sm:text-xl font-black uppercase tracking-wider ${shakeMap[idx] || correctIdxAnim === idx ? 'text-white' : 'text-slate-800'}`}>{opt.w}</span>
                     </motion.button>
                   ))}
                 </div>
@@ -1229,6 +1252,7 @@ const WordGame = () => {
         </div>
       )}
 
+      {/* --- LEVEL UP SKÄRM --- */}
       {gameState === 'levelup' && (
         <div className="py-8 relative z-10">
           <ConfettiRain />
@@ -1246,9 +1270,9 @@ const WordGame = () => {
               setLevel(nextLvl);
               setGameState('start');
             }}
-            className="bg-white text-purple-900 px-10 py-4 rounded-full font-black text-lg uppercase tracking-widest shadow-[0_0_25px_rgba(255,255,255,0.4)]"
+            className="bg-white text-purple-900 px-8 py-4 rounded-full font-black text-lg uppercase tracking-widest shadow-[0_0_25px_rgba(255,255,255,0.4)] flex items-center justify-center gap-3 mx-auto"
           >
-            Fortsätt
+            Fortsätt <PremiumEmoji emoji="➡️" className="w-6 h-6" />
           </motion.button>
         </div>
       )}
