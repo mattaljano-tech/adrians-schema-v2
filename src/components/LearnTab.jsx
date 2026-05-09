@@ -73,7 +73,7 @@ const ConfettiRain = () => {
   );
 };
 
-// --- INTERAKTIV KLOCKA (Fixad tårtbit som följer tummen perfekt) ---
+// --- INTERAKTIV KLOCKA (Endast Medsols & Animerade Pilar) ---
 const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
   const svgRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -97,16 +97,28 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
   const handlePointerMove = (e) => {
     if (!isDragging) return;
     const angle = getAngle(e.clientX, e.clientY);
-    const currentMins = Math.round(angle / 6) % 60;
     
+    // Räkna ut hur mycket visaren har rört sig
+    let deltaAngle = angle - prevAngleRef.current;
+    
+    // Hantera när klockan passerar kl 12 (0/360 grader)
+    if (deltaAngle < -180) deltaAngle += 360;
+    else if (deltaAngle > 180) deltaAngle -= 360;
+
+    // --- SPÄRR FÖR BACKNING ---
+    // Om man drar bakåt (negativ delta) avbryter vi direkt!
+    // (-1 är en liten buffert för att touchen inte ska haka upp sig på millimetrar)
+    if (deltaAngle < -1) return; 
+
+    // Kolla om vi drar framåt förbi kl 12 för att lägga på en timme
     let hourDelta = 0;
-    if (prevAngleRef.current !== null) {
-      const prev = prevAngleRef.current;
-      if (prev > 300 && angle < 60) hourDelta = 1;
-      else if (prev < 60 && angle > 300) hourDelta = -1;
+    if (prevAngleRef.current > 300 && angle < 60 && deltaAngle > 0) {
+      hourDelta = 1;
     }
+    
     prevAngleRef.current = angle; 
 
+    const currentMins = Math.round(angle / 6) % 60;
     const date = new Date(simTimeMs);
     if (hourDelta !== 0) date.setHours(date.getHours() + hourDelta);
     date.setMinutes(currentMins);
@@ -127,7 +139,7 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
     const degrees = minutes * 6;
     const adjustedDegrees = degrees >= 360 ? 359.9 : degrees;
     const rad = (adjustedDegrees - 90) * (Math.PI / 180);
-    const r = 110; // Hur långt ut tårtbiten går
+    const r = 110; 
     const cx = 140, cy = 140;
     const x = cx + r * Math.cos(rad);
     const y = cy + r * Math.sin(rad);
@@ -148,7 +160,24 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
       >
         <circle cx="140" cy="140" r="135" fill="none" />
         
-        {/* --- LILA TÅRTBITEN (Utan CSS-fördröjning så den inte glitchar) --- */}
+        {/* --- ANIMERAD GUIDNING (Snurrar medsols) --- */}
+        <g 
+          style={{ transformOrigin: '140px 140px' }} 
+          className={`transition-opacity duration-700 ease-in-out ${isDragging ? 'opacity-0' : 'opacity-60 animate-[spin_5s_linear_infinite]'}`}
+        >
+          {/* Pulsande effekt på pilarna */}
+          <g className="animate-pulse">
+            {/* Halvcirkel-pil 1 */}
+            <path d="M 140 60 A 80 80 0 0 1 220 140" fill="none" stroke="#a855f7" strokeWidth="4" strokeLinecap="round" strokeDasharray="6 12" />
+            <polygon points="212,130 228,130 220,146" fill="#a855f7" />
+            
+            {/* Halvcirkel-pil 2 */}
+            <path d="M 140 220 A 80 80 0 0 1 60 140" fill="none" stroke="#a855f7" strokeWidth="4" strokeLinecap="round" strokeDasharray="6 12" />
+            <polygon points="68,150 52,150 60,134" fill="#a855f7" />
+          </g>
+        </g>
+
+        {/* --- LILA TÅRTBITEN --- */}
         {date.getMinutes() > 0 && (
           <path
             d={getMinuteSlicePath(date.getMinutes())}
