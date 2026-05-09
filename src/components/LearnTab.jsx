@@ -1318,6 +1318,11 @@ const GrammarGame = () => {
 
   const questions = {
     1: [ 
+      // --- NYA ---
+      { part1: 'Han', part2: 'mig en fin present.', answer: 'gav', wrong: 'gedde', emoji: '🎁' },
+      { part1: 'Igår', part2: 'vi massa roliga saker.', answer: 'gjorde', wrong: 'görde', emoji: '🛠️' },
+      { part1: 'Fröken', part2: 'att vi måste lyssna.', answer: 'sa', wrong: 'sägde', emoji: '🗣️' },
+      // --- GAMLA ---
       { part1: 'Igår', part2: 'jag mig i sängen.', answer: 'la', wrong: 'läggde', emoji: '🛏️' },
       { part1: 'Han', part2: 'till skolan imorse.', answer: 'gick', wrong: 'gådde', emoji: '🚶' },
       { part1: 'Vi', part2: 'en stor fågel i skogen.', answer: 'såg', wrong: 'sågde', emoji: '🦅' },
@@ -1335,6 +1340,14 @@ const GrammarGame = () => {
       { part1: 'Jag', part2: 'en tröja på mig.', answer: 'hade', wrong: 'hadde', emoji: '👕' }
     ],
     2: [ 
+      // --- NYA ---
+      { part1: 'Vet du vad som har', part2: 'här inne?', answer: 'hänt', wrong: 'händit', emoji: '🤔' },
+      { part1: 'Mamma har', part2: 'nya byxor till mig.', answer: 'köpt', wrong: 'köpit', emoji: '🛍️' },
+      { part1: 'Vi har', part2: 'ett högt torn.', answer: 'byggt', wrong: 'byggit', emoji: '🧱' },
+      { part1: 'Jag', part2: 'inte vad du menade.', answer: 'förstod', wrong: 'förstådde', emoji: '🤷' },
+      { part1: 'Han', part2: 'sig på knät.', answer: 'slog', wrong: 'slådde', emoji: '🩹' },
+      { part1: 'Hunden', part2: 'pinnen i munnen.', answer: 'bar', wrong: 'bärde', emoji: '🐕' },
+      // --- GAMLA ---
       { part1: 'Fågeln', part2: 'högt upp i luften.', answer: 'flög', wrong: 'flygde', emoji: '☁️' },
       { part1: 'Jag', part2: 'glaset på bordet.', answer: 'ställde', wrong: 'stådde', emoji: '🥤' },
       { part1: 'Han', part2: 'och väntade länge.', answer: 'stod', wrong: 'stådde', emoji: '🧍' },
@@ -1352,6 +1365,11 @@ const GrammarGame = () => {
       { part1: 'Isen', part2: 'i värmen.', answer: 'smälte', wrong: 'smältade', emoji: '🧊' }
     ],
     3: [ 
+      // --- NYA ---
+      { part1: 'Kan du hjälpa mig att knyta', part2: '?', answer: 'skorna', wrong: 'skoren', emoji: '👟' },
+      { part1: 'Jag fryser jättemycket om mina', part2: '.', answer: 'öron', wrong: 'öronar', emoji: '👂' },
+      { part1: 'Jag tvättade mina smutsiga', part2: '.', answer: 'händer', wrong: 'händerna', emoji: '👐' },
+      // --- GAMLA ---
       { part1: 'I huset fanns det tre små', part2: '.', answer: 'möss', wrong: 'mössar', emoji: '🐁' },
       { part1: 'Människan har två', part2: '.', answer: 'fötter', wrong: 'föttar', emoji: '👣' },
       { part1: 'I boken fanns det många', part2: '.', answer: 'böcker', wrong: 'bokar', emoji: '📚' },
