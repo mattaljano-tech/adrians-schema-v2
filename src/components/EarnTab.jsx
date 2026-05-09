@@ -121,12 +121,11 @@ const EarnTab = ({ bankBalance, bankStreak, handleClaim, claimedQuests }) => {
   }, [isReading, isWalking]);
 
   useEffect(() => {
-    if (readTime === 900) setShowReadPrompt(true); 
-    if (readTime === 1020 && showReadPrompt) { 
-      setIsReading(false);
-      setShowReadPrompt(false);
+  if (readTime > 0 && readTime % 600 === 0) {
+  setIsReading(false);
+  setShowReadPrompt(true);
     }
-  }, [readTime, showReadPrompt]);
+  }, [readTime]);
 
   const isDone = (id) => {
     if (!claimedQuests || !claimedQuests[id]) return false;
@@ -245,13 +244,21 @@ const EarnTab = ({ bankBalance, bankStreak, handleClaim, claimedQuests }) => {
             )}
             {showReadPrompt && (
               <div className="mt-4 bg-yellow-50 p-4 rounded-xl border border-yellow-200 text-center animate-pulse">
-                <p className="font-black text-yellow-800 text-xs uppercase mb-2">Läser du fortfarande?</p>
-                <button onClick={() => setShowReadPrompt(false)} className="bg-yellow-400 text-yellow-900 px-6 py-2 rounded-full font-black text-xs uppercase shadow-sm">Ja, jag läser!</button>
+                <p className="font-black text-yellow-800 text-xs uppercase mb-1">Bra jobbat! 10 minuter har gått.</p>
+                <p className="text-yellow-700 text-[10px] mb-3 font-bold">Vill du läsa 10 minuter till för att tjäna 10 kr extra?</p>
+                <button 
+                  onClick={() => {
+                    setShowReadPrompt(false);
+                    setIsReading(true);
+                  }} 
+                  className="bg-yellow-400 text-yellow-900 px-6 py-2 rounded-full font-black text-xs uppercase shadow-sm"
+                >
+                  Ja, jag fortsätter!
+                </button>
               </div>
             )}
           </div>
         </div>
-
         {/* --- PROMENAD-KORT --- */}
         <div className={`relative bg-white rounded-[2.5rem] border transition-all overflow-hidden ${isWalking ? 'border-green-300 ring-4 ring-green-50' : 'border-slate-100 shadow-sm'}`}>
           <div className="absolute inset-y-0 right-0 w-3/4 bg-cover bg-center opacity-40" style={{ backgroundImage: "url('https://images.unsplash.com/photo-1502086223501-7ea6ecd79368?auto=format&fit=crop&q=80&w=800')" }}></div>

@@ -73,7 +73,7 @@ const ConfettiRain = () => {
   );
 };
 
-// --- INTERAKTIV KLOCKA (Mindre modifierad för spelet) ---
+// --- INTERAKTIV KLOCKA (Uppdaterad med lila tårtbit och minutsiffror) ---
 const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
   const svgRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -121,6 +121,20 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
   const hDeg = (date.getHours() % 12) * 30 + date.getMinutes() * 0.5;
   const mDeg = date.getMinutes() * 6;
 
+  // Räknar ut formen på den lila tårtbiten
+  const getMinuteSlicePath = (minutes) => {
+    if (minutes === 0) return "";
+    const degrees = minutes * 6;
+    const adjustedDegrees = degrees >= 360 ? 359.9 : degrees;
+    const rad = (adjustedDegrees - 90) * (Math.PI / 180);
+    const r = 110; // Hur långt ut tårtbiten går
+    const cx = 140, cy = 140;
+    const x = cx + r * Math.cos(rad);
+    const y = cy + r * Math.sin(rad);
+    const largeArcFlag = adjustedDegrees > 180 ? 1 : 0;
+    return `M ${cx} ${cy} L ${cx} ${cy - r} A ${r} ${r} 0 ${largeArcFlag} 1 ${x} ${y} Z`;
+  };
+
   return (
     <div className="relative rounded-full shadow-[0_12px_40px_rgba(0,0,0,0.2)] bg-white/10 p-2 backdrop-blur-md">
       <svg 
@@ -134,6 +148,19 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
       >
         <circle cx="140" cy="140" r="135" fill="none" />
         
+        {/* --- LILA TÅRTBITEN --- */}
+        {date.getMinutes() > 0 && (
+          <path
+            d={getMinuteSlicePath(date.getMinutes())}
+            fill="rgba(168, 85, 247, 0.25)" // Ljuslila fyllning
+            stroke="#a855f7" // Lila kant
+            strokeWidth="2"
+            strokeLinejoin="round"
+            className="transition-all duration-100 ease-linear pointer-events-none"
+          />
+        )}
+
+        {/* Små prickar för minuter */}
         {[...Array(60)].map((_, i) => (
           <circle 
             key={`min-${i}`} 
@@ -144,10 +171,23 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
           />
         ))}
 
+        {/* --- NYTT: MINUTSIFFROR I KANTEN --- */}
+        {[5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60].map(num => {
+          const angle = (num * 6 - 90) * (Math.PI / 180);
+          const x = 140 + 120 * Math.cos(angle);
+          const y = 140 + 120 * Math.sin(angle);
+          return (
+            <text key={`min-num-${num}`} x={x} y={y} textAnchor="middle" dominantBaseline="central" className="text-[11px] font-bold fill-slate-400 select-none pointer-events-none">
+              {num === 60 ? '00' : num}
+            </text>
+          );
+        })}
+
+        {/* Stora timsiffror (något inflyttade till radie 90) */}
         {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(num => {
           const angle = (num * 30 - 90) * (Math.PI / 180);
-          const x = 140 + 98 * Math.cos(angle);
-          const y = 140 + 98 * Math.sin(angle);
+          const x = 140 + 90 * Math.cos(angle);
+          const y = 140 + 90 * Math.sin(angle);
           return (
             <text key={num} x={x} y={y} textAnchor="middle" dominantBaseline="central" className="text-[26px] font-black font-clock fill-slate-800 select-none pointer-events-none">
               {num}
@@ -280,14 +320,11 @@ const ClockGame = () => {
       setStreak(newStreak);
 
       if (newStreak >= 10) {
-  // LEVEL UP OCH SPARA DIREKT!
-  const nextLvl = level < 3 ? level + 1 : 3;
-  saveProgress(nextLvl); // <-- Sparar till Firebase direkt!
-
-  if (levelUpAudio.current) levelUpAudio.current.play().catch(()=>{});
-  setGameState('levelup');
-} else {
-        // Nästa fråga
+        const nextLvl = level < 3 ? level + 1 : 3;
+        saveProgress(nextLvl);
+        if (levelUpAudio.current) levelUpAudio.current.play().catch(()=>{});
+        setGameState('levelup');
+      } else {
         generateNewTarget(level);
       }
     } else {
@@ -295,8 +332,10 @@ const ClockGame = () => {
       if (failAudio.current) failAudio.current.play().catch(()=>{});
       setShake(true);
       setTimeout(() => setShake(false), 500);
-      // INGET STRAFF LÄNGRE!
-      speakText("Nästan! Snurra visarna lite till.");
+      
+      // --- NYTT: LÄSER UPP VAD ANVÄNDAREN HAR STÄLLT KLOCKAN PÅ ---
+      const userTimeText = getSwedishAnalog(userDate);
+      speakText(`Nästan! Du har ställt klockan på ${userTimeText}. Snurra visarna lite till.`);
     }
   };
 
