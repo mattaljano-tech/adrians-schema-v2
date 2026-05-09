@@ -1504,16 +1504,40 @@ const GrammarGame = () => {
               <div className="flex items-center gap-2">
                 <span className="text-xl drop-shadow-md">🔥</span>
                 
-                {/* --- NYA RIKTIGA XP-MÄTAREN --- */}
-                <div className="w-24 sm:w-32 h-3 bg-black/40 rounded-full overflow-hidden shadow-inner relative border border-white/10">
-                  <div 
-                    className="absolute top-0 left-0 h-full bg-gradient-to-r from-amber-400 to-yellow-300 transition-all duration-500 ease-out" 
-                    style={{ width: `${(streak / 5) * 100}%` }}
+                {/* --- LYXIG 3D GAMER XP-MÄTARE --- */}
+                <div className="relative w-32 sm:w-48 h-5 sm:h-6 bg-black/60 rounded-full overflow-hidden shadow-[inset_0_3px_6px_rgba(0,0,0,0.5)] border border-white/10 p-[2px]">
+                  
+                  {/* Bakgrunds-pulse när mätaren är igång */}
+                  <div className={`absolute inset-0 bg-amber-500/10 ${streak > 0 ? 'animate-pulse' : ''}`}></div>
+                  
+                  {/* Framer-motion för en mjuk, fjädrande ifyllnad */}
+                  <motion.div 
+                    initial={{ width: 0 }}
+                    animate={{ width: `${(streak / 5) * 100}%` }}
+                    transition={{ type: "spring", stiffness: 60, damping: 12 }}
+                    className="relative h-full bg-gradient-to-r from-orange-600 via-amber-500 to-yellow-300 rounded-full shadow-[0_0_12px_rgba(251,191,36,0.8)] overflow-hidden"
                   >
-                    <div className="absolute top-0 right-0 bottom-0 w-4 bg-white/30 blur-[2px]"></div>
+                    {/* Blänk på överkanten för 3D-känsla */}
+                    <div className="absolute top-0 left-0 right-0 h-[45%] bg-gradient-to-b from-white/60 to-transparent"></div>
+                    
+                    {/* Ljusstråle / Puls i kanten av mätaren */}
+                    <div className="absolute top-0 right-0 bottom-0 w-8 bg-gradient-to-l from-white/80 to-transparent animate-pulse blur-[1px]"></div>
+                  </motion.div>
+
+                  {/* Skåror i mätaren för att tydligt visa de 5 stegen */}
+                  <div className="absolute inset-y-0 left-0 w-full flex justify-evenly pointer-events-none opacity-50">
+                    <div className="w-px h-full bg-black shadow-[1px_0_0_rgba(255,255,255,0.2)]"></div>
+                    <div className="w-px h-full bg-black shadow-[1px_0_0_rgba(255,255,255,0.2)]"></div>
+                    <div className="w-px h-full bg-black shadow-[1px_0_0_rgba(255,255,255,0.2)]"></div>
+                    <div className="w-px h-full bg-black shadow-[1px_0_0_rgba(255,255,255,0.2)]"></div>
                   </div>
                 </div>
-                <span className="text-amber-400 font-black text-xs sm:text-sm ml-2">{streak}/5</span>
+
+                {/* Snyggare formaterad poängtext bredvid */}
+                <div className="flex items-baseline gap-0.5 ml-3">
+                  <span className="text-amber-400 font-black text-base sm:text-lg drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]">{streak}</span>
+                  <span className="text-orange-200/50 font-bold text-[10px] sm:text-xs">/5</span>
+                </div>
               </div>
               <button onClick={() => { saveProgress(unlockedLevel); setGameState('start'); }} className="bg-red-500/20 text-red-300 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-red-500/40 border border-red-500/30 transition-all">
                Avbryt ✖
