@@ -42,13 +42,28 @@ const AdminTab = ({ activities, bankBalance, bankStreak, dailyMessage, dailyImag
   const [localImage, setLocalImage] = useState(dailyImage || null);
   const [localName, setLocalName] = useState(adminName || 'Din kompis');
 
-  // Hantera bilduppladdning (konverterar till textsträng för databasen)
+  // Hantera bilduppladdning och komprimera den så den får plats i databasen
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        setLocalImage(reader.result);
+        const img = new Image();
+        img.src = reader.result;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 600; // Krymper bredden till max 600px
+          const scaleSize = MAX_WIDTH / img.width;
+          canvas.width = MAX_WIDTH;
+          canvas.height = img.height * scaleSize;
+
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          // Gör om till en komprimerad JPEG (0.7 = 70% kvalitet)
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.7);
+          setLocalImage(compressedDataUrl);
+        };
       };
       reader.readAsDataURL(file);
     }
@@ -336,15 +351,20 @@ const AdminTab = ({ activities, bankBalance, bankStreak, dailyMessage, dailyImag
   };
 
   const handleSaveMessageAndSettings = async () => {
-    const bankDoc = doc(db, 'artifacts', appId, 'public', 'data', 'bank', 'adrian');
-    await updateDoc(bankDoc, { 
-        adminName: localName, 
-        childName: localChildName, 
-        dailyMessage: localMessage,
-        dailyImage: localImage,
-        bedtime: localBedtime
-    });
-    showToast("Inställningar sparade!");
+    try {
+      const bankDoc = doc(db, 'artifacts', appId, 'public', 'data', 'bank', 'adrian');
+      await updateDoc(bankDoc, { 
+          adminName: localName, 
+          childName: localChildName, 
+          dailyMessage: localMessage,
+          dailyImage: localImage, // Nu är denna komprimerad!
+          bedtime: localBedtime
+      });
+      showToast("Inställningar sparade!");
+    } catch (error) {
+      console.error("Kunde inte spara:", error);
+      showToast("Fel! Bilden kanske är för stor, välj en annan.");
+    }
   };
 
   return (
