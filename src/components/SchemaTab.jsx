@@ -104,7 +104,7 @@ const SleekAnalogClock = ({ date }) => {
   );
 };
 
-const SchemaTab = ({ activities, currentTime, dailyMessage, adminName, onNavigateToEarn, onSecretClick }) => {
+const SchemaTab = ({ activities, currentTime, dailyMessage, dailyImage, adminName, onNavigateToEarn, onSecretClick }) => {
   const [now, setNow] = useState(currentTime.getTime());
 
   useEffect(() => {
@@ -180,23 +180,33 @@ const SchemaTab = ({ activities, currentTime, dailyMessage, adminName, onNavigat
       </div>
 
       {/* --- DAGENS MEDDELANDE (Den snygga molnbakgrunden) --- */}
-      {dailyMessage && (
-        <div className="relative bg-white rounded-[2rem] p-6 shadow-sm border border-slate-100 overflow-hidden flex items-center gap-5">
-          <div 
-            className="absolute inset-0 bg-cover bg-center opacity-60" 
-            style={{ backgroundImage: "url('https://images.unsplash.com/photo-1509803874385-db7c23652552?auto=format&fit=crop&q=80&w=800')" }}
-          ></div>
-          <div className="absolute inset-0 bg-gradient-to-r from-white via-white/90 to-white/40"></div>
-          
-          <div className="relative z-10 text-3xl select-none bg-blue-50/80 backdrop-blur-sm w-14 h-14 rounded-2xl flex items-center justify-center border border-white shadow-sm">
-            💬
-          </div>
-          <div className="relative z-10 flex-1">
-            <p className="text-slate-500 font-black text-[10px] uppercase tracking-widest mb-1">{adminName || 'Hälsning'}</p>
-            <p className="text-[17px] font-bold text-slate-800 leading-snug drop-shadow-sm">{dailyMessage}</p>
-          </div>
-        </div>
-      )}
+         {(dailyMessage || dailyImage) && (
+            <div className="relative bg-white rounded-[2rem] p-6 shadow-sm border border-slate-100 overflow-hidden flex flex-col gap-4">
+               <div 
+                  className="absolute inset-0 bg-cover bg-center opacity-60" 
+                  style={{ backgroundImage: "url('https://images.unsplash.com/photo-1509803874385-db7c23652552?auto=format&fit=crop&q=80&w=800')" }}
+               ></div>
+               <div className="absolute inset-0 bg-gradient-to-br from-white via-white/95 to-white/70"></div>
+               
+               {dailyMessage && (
+                  <div className="relative z-10 flex items-center gap-5">
+                     <div className="text-3xl select-none bg-blue-50/80 backdrop-blur-sm w-14 h-14 rounded-2xl flex items-center justify-center border border-white shadow-sm flex-shrink-0">
+                        💬
+                     </div>
+                     <div className="flex-1">
+                        <p className="text-slate-500 font-black text-[10px] uppercase tracking-widest mb-1">{adminName || 'Hälsning'}</p>
+                        <p className="text-[17px] font-bold text-slate-800 leading-snug drop-shadow-sm">{dailyMessage}</p>
+                     </div>
+                  </div>
+               )}
+
+               {dailyImage && (
+                  <div className="relative z-10 w-full rounded-2xl overflow-hidden shadow-md border border-white/50">
+                     <img src={dailyImage} alt="Hälsning bild" className="w-full max-h-[300px] object-cover" />
+                  </div>
+               )}
+            </div>
+         )}
 
       {/* --- VAD HÄNDER JUST NU? --- */}
       {current ? (

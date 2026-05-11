@@ -13,7 +13,7 @@ const PremiumEmoji = ({ emoji, className = "w-10 h-10" }) => (
   />
 );
 
-const AdminTab = ({ activities, bankBalance, bankStreak, dailyMessage, adminName, bedtime, childName, showToast }) => {
+const AdminTab = ({ activities, bankBalance, bankStreak, dailyMessage, dailyImage, adminName, bedtime, childName, showToast }) => {
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [clockStats, setClockStats] = useState({ unlockedLevel: 1, totalPlayTime: 0 });
   const [monthStats, setMonthStats] = useState({ unlockedLevel: 1, totalPlayTime: 0 });
@@ -39,7 +39,20 @@ const AdminTab = ({ activities, bankBalance, bankStreak, dailyMessage, adminName
   
   // States för inställningar
   const [localMessage, setLocalMessage] = useState(dailyMessage || '');
+  const [localImage, setLocalImage] = useState(dailyImage || null);
   const [localName, setLocalName] = useState(adminName || 'Din kompis');
+
+  // Hantera bilduppladdning (konverterar till textsträng för databasen)
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setLocalImage(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
   const [localChildName, setLocalChildName] = useState(childName || 'Adrian');
   const [localBedtime, setLocalBedtime] = useState(bedtime || '22:00');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -328,6 +341,7 @@ const AdminTab = ({ activities, bankBalance, bankStreak, dailyMessage, adminName
         adminName: localName, 
         childName: localChildName, 
         dailyMessage: localMessage,
+        dailyImage: localImage,
         bedtime: localBedtime
     });
     showToast("Inställningar sparade!");
@@ -442,6 +456,25 @@ const AdminTab = ({ activities, bankBalance, bankStreak, dailyMessage, adminName
               <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">Dagens Meddelande</label>
               <textarea value={localMessage} onChange={e => setLocalMessage(e.target.value)} placeholder="Skriv något peppande..." className="w-full bg-white/90 backdrop-blur-md border border-slate-200 p-4 rounded-xl font-bold outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-100/50 transition-all min-h-[100px] resize-none text-slate-800 leading-relaxed shadow-sm" />
             </div>
+
+            {/* NY KOD FÖR KAMERA START */}
+            <div className="space-y-1 pt-2">
+              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">Bifoga en bild (Frivilligt)</label>
+              <input 
+                type="file" 
+                accept="image/*" 
+                capture="environment" 
+                onChange={handleImageUpload} 
+                className="w-full bg-white/90 backdrop-blur-md border border-slate-200 p-2 rounded-xl text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-black file:uppercase file:tracking-widest file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+              />
+              {localImage && (
+                <div className="relative mt-3">
+                  <img src={localImage} alt="Preview" className="w-full h-40 object-cover rounded-xl border border-slate-200 shadow-sm" />
+                  <button type="button" onClick={() => setLocalImage(null)} className="absolute top-2 right-2 bg-slate-900/80 backdrop-blur-md text-white w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shadow-lg hover:bg-red-500 transition-colors">X</button>
+                </div>
+              )}
+            </div>
+            {/* NY KOD FÖR KAMERA SLUT */}
 
             <div className="space-y-1 pt-2">
               <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">Standard Läggdags</label>

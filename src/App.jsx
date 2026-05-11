@@ -107,6 +107,7 @@ const App = () => {
   const [activities, setActivities] = useState([]); 
   const [adminName, setAdminName] = useState(''); 
   const [dailyMessage, setDailyMessage] = useState(''); 
+  const [dailyImage, setDailyImage] = useState(null); 
   const [childName, setChildName] = useState('Adrian');
   
   const [isEditingName, setIsEditingName] = useState(false);
@@ -219,6 +220,7 @@ const App = () => {
         setAdminName(data.adminName || 'Din kompis'); 
         setChildName(data.childName || 'Adrian');
         setDailyMessage(data.dailyMessage || '');
+        setDailyImage(data.dailyImage || null);
       }
     });
     const colPath = collection(db, 'artifacts', appId, 'public', 'data', 'schedule_items');
@@ -452,9 +454,10 @@ const App = () => {
                 activities={activities} 
                 currentTime={currentTime} 
                 dailyMessage={dailyMessage} 
+                dailyImage={dailyImage} 
                 adminName={adminName}
                 onNavigateToEarn={() => { setView('earn'); triggerVibrate(); }}
-                onSecretClick={handleSecretUnlock} // <-- NYA RADEN!
+                onSecretClick={handleSecretUnlock} 
               />
             </motion.section>
           )}
@@ -480,8 +483,9 @@ const App = () => {
                 bankBalance={bankBalance} 
                 bankStreak={bankStreak} 
                 dailyMessage={dailyMessage} 
+                dailyImage={dailyImage}
                 adminName={adminName}
-                childName={childName} // <--- NY RAD! Skickar in namnet till Admin-panelen!
+                childName={childName} 
                 bedtime={bedtime}
                 showToast={showToast}
               />
