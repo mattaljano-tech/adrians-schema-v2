@@ -74,6 +74,7 @@ const ConfettiRain = () => {
 };
 
 // --- INTERAKTIV KLOCKA (Visar medsols, men tillåter backning för korrigering) ---
+// --- INTERAKTIV KLOCKA (Visar medsols, men tillåter backning för korrigering) ---
 const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
   const svgRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -92,47 +93,56 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
   const handlePointerDown = (e) => {
     setIsDragging(true);
     prevAngleRef.current = getAngle(e.clientX, e.clientY);
+    // Förhindra att dragningen avbryts om fingret/musen hamnar utanför SVG:n
+    if (e.target.setPointerCapture) {
+      e.target.setPointerCapture(e.pointerId);
+    }
   };
 
   const handlePointerMove = (e) => {
-    if (!isDragging) return;
-    const angle = getAngle(e.clientX, e.clientY);
+    if (!isDragging || prevAngleRef.current === null) return;
+    const currentAngle = getAngle(e.clientX, e.clientY);
     
-    let deltaAngle = angle - prevAngleRef.current;
+    let deltaAngle = currentAngle - prevAngleRef.current;
+    
+    // Hantera övergången över kl 12 (snäppet mellan 360 och 0)
+    if (deltaAngle > 180) deltaAngle -= 360;
     if (deltaAngle < -180) deltaAngle += 360;
-    else if (deltaAngle > 180) deltaAngle -= 360;
 
-    let hourDelta = 0;
+    // 360 grader = 60 minuter = 3 600 000 millisekunder
+    // 1 grad = 10 000 ms
+    const msDelta = deltaAngle * 10000;
     
-    // Går framåt förbi kl 12
-    if (prevAngleRef.current > 300 && angle < 60 && deltaAngle > 0) {
-      hourDelta = 1;
-    }
-    // Går bakåt förbi kl 12 (t.ex. om han backar från 10:01 till 09:59)
-    else if (prevAngleRef.current < 60 && angle > 300 && deltaAngle < 0) {
-      hourDelta = -1;
-    }
-    
-    prevAngleRef.current = angle; 
+    setSimTimeMs(prevMs => prevMs + msDelta);
+    prevAngleRef.current = currentAngle; 
+  };
 
-    const currentMins = Math.round(angle / 6) % 60;
-    const date = new Date(simTimeMs);
-    if (hourDelta !== 0) date.setHours(date.getHours() + hourDelta);
-    date.setMinutes(currentMins);
-    setSimTimeMs(date.getTime());
+  const handlePointerUp = () => {
+    setIsDragging(false);
+    prevAngleRef.current = null;
+    
+    // När vi släpper visaren: avrunda till närmaste minut 
+    // så att svaret blir helt exakt för spel-motorn.
+    setSimTimeMs(prevMs => {
+      const d = new Date(prevMs);
+      d.setSeconds(0, 0);
+      d.setMinutes(Math.round(d.getMinutes() + (prevMs % 60000) / 60000));
+      return d.getTime();
+    });
   };
 
   const handleDoubleClick = () => {
-    if(!isGameMode) setSimTimeMs(new Date().setSeconds(0));
+    if(!isGameMode) setSimTimeMs(new Date().setSeconds(0, 0));
   };
 
   const date = new Date(simTimeMs);
   const hDeg = (date.getHours() % 12) * 30 + date.getMinutes() * 0.5;
-  const mDeg = date.getMinutes() * 6;
+  // Använder sekunder för att ge visaren en flytande, steglös känsla när man drar den
+  const mDeg = date.getMinutes() * 6 + (date.getSeconds() / 60) * 6;
 
   // Räknar ut formen på den lila tårtbiten
   const getMinuteSlicePath = (minutes) => {
-    if (minutes === 0) return "";
+    if (minutes <= 0) return "";
     const degrees = minutes * 6;
     const adjustedDegrees = degrees >= 360 ? 359.9 : degrees;
     const rad = (adjustedDegrees - 90) * (Math.PI / 180);
@@ -150,7 +160,7 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
         ref={svgRef}
         viewBox="0 0 280 280"
         onPointerDown={handlePointerDown} 
-        onPointerUp={() => setIsDragging(false)}
+        onPointerUp={handlePointerUp}
         onPointerMove={handlePointerMove}
         onDoubleClick={handleDoubleClick}
         className="w-64 h-64 sm:w-72 sm:h-72 touch-none cursor-grab active:cursor-grabbing bg-[#f8fafc] rounded-full border-4 border-slate-200 shadow-inner"
@@ -175,9 +185,9 @@ const InteractiveClock = ({ simTimeMs, setSimTimeMs, isGameMode = false }) => {
         </g>
 
         {/* --- LILA TÅRTBITEN --- */}
-        {date.getMinutes() > 0 && (
+        {date.getMinutes() >= 0 && (
           <path
-            d={getMinuteSlicePath(date.getMinutes())}
+            d={getMinuteSlicePath(date.getMinutes() + date.getSeconds() / 60)}
             fill="rgba(168, 85, 247, 0.25)"
             stroke="#a855f7"
             strokeWidth="2"
