@@ -1313,7 +1313,8 @@ const WordGame = () => {
     </div>
   );
 };
-// --- MINI-SPELET: MENING-FIXAREN (Grammatik & Dåtid) ---
+
+// --- MINI-SPELET: MENING-FIXAREN (Röststyrd Grammatik & Dåtid) ---
 const GrammarGame = () => {
   const [gameState, setGameState] = useState('start');
   const [level, setLevel] = useState(1);
@@ -1322,9 +1323,10 @@ const GrammarGame = () => {
   const [sessionSeconds, setSessionSeconds] = useState(0);
   const [streak, setStreak] = useState(0);
   
-  // States för animationer
-  const [shakeIdx, setShakeIdx] = useState(null);
-  const [correctIdxAnim, setCorrectIdxAnim] = useState(null);
+  // States för röst och animationer
+  const [isListening, setIsListening] = useState(false);
+  const [lastHeard, setLastHeard] = useState("");
+  const [shake, setShake] = useState(false);
   const [showExp, setShowExp] = useState(false);
   const [currentQ, setCurrentQ] = useState(null);
 
@@ -1337,9 +1339,9 @@ const GrammarGame = () => {
   const levelUpAudio = useRef(typeof Audio !== "undefined" ? new Audio('https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3') : null);
 
   useEffect(() => {
-    const unsub = onSnapshot(statsRef, (doc) => {
-      if (doc.exists()) {
-        const data = doc.data();
+    const unsub = onSnapshot(statsRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
         setUnlockedLevel(data.unlockedGrammarLevel || 1);
         setTotalSeconds(data.totalGrammarPlayTime || 0);
       }
@@ -1377,77 +1379,75 @@ const GrammarGame = () => {
 
   const questions = {
     1: [ 
-      { part1: 'Han', part2: 'mig en fin present.', answer: 'gav', wrong: 'gedde', emoji: '🎁' },
-      { part1: 'Igår', part2: 'vi massa roliga saker.', answer: 'gjorde', wrong: 'görde', emoji: '🛠️' },
-      { part1: 'Fröken', part2: 'att vi måste lyssna.', answer: 'sa', wrong: 'sägde', emoji: '🗣️' },
-      { part1: 'Igår', part2: 'jag mig i sängen.', answer: 'la', wrong: 'läggde', emoji: '🛏️' },
-      { part1: 'Han', part2: 'till skolan imorse.', answer: 'gick', wrong: 'gådde', emoji: '🚶' },
-      { part1: 'Vi', part2: 'en stor fågel i skogen.', answer: 'såg', wrong: 'sågde', emoji: '🦅' },
-      { part1: 'På kalaset', part2: 'vi tårta.', answer: 'åt', wrong: 'ätade', emoji: '🎂' },
-      { part1: 'Jag', part2: 'hela natten.', answer: 'sov', wrong: 'sovde', emoji: '😴' },
-      { part1: 'Hon', part2: 'en bok innan hon somnade.', answer: 'läste', wrong: 'läsade', emoji: '📖' },
-      { part1: 'Vi', part2: 'ett stort hus på kullen.', answer: 'fann', wrong: 'finnade', emoji: '🏠' },
-      { part1: 'Hunden', part2: 'över staketet.', answer: 'hoppade', wrong: 'hoppde', emoji: '🐕' },
-      { part1: 'Katten', part2: 'musen.', answer: 'tog', wrong: 'tagade', emoji: '🐈' },
-      { part1: 'Jag', part2: 'vatten ur glaset.', answer: 'drack', wrong: 'drickte', emoji: '🥛' },
-      { part1: 'Mamma', part2: 'mat i köket.', answer: 'lagade', wrong: 'lagde', emoji: '🍳' },
-      { part1: 'Han', part2: 'ett brev till mormor.', answer: 'skrev', wrong: 'skrivde', emoji: '✉️' },
-      { part1: 'Bollen', part2: 'ner i vattnet.', answer: 'föll', wrong: 'fallade', emoji: '⚽' },
-      { part1: 'Vi', part2: 'på en stol.', answer: 'satt', wrong: 'sittade', emoji: '🪑' },
-      { part1: 'Jag', part2: 'en tröja på mig.', answer: 'hade', wrong: 'hadde', emoji: '👕' }
+      { part1: 'Han', part2: 'mig en fin present.', answer: 'gav', emoji: '🎁' },
+      { part1: 'Igår', part2: 'vi massa roliga saker.', answer: 'gjorde', emoji: '🛠️' },
+      { part1: 'Fröken', part2: 'att vi måste lyssna.', answer: 'sa', emoji: '🗣️' },
+      { part1: 'Igår', part2: 'jag mig i sängen.', answer: 'la', emoji: '🛏️' },
+      { part1: 'Han', part2: 'till skolan imorse.', answer: 'gick', emoji: '🚶' },
+      { part1: 'Vi', part2: 'en stor fågel i skogen.', answer: 'såg', emoji: '🦅' },
+      { part1: 'På kalaset', part2: 'vi tårta.', answer: 'åt', emoji: '🎂' },
+      { part1: 'Jag', part2: 'hela natten.', answer: 'sov', emoji: '😴' },
+      { part1: 'Hon', part2: 'en bok innan hon somnade.', answer: 'läste', emoji: '📖' },
+      { part1: 'Vi', part2: 'ett stort hus på kullen.', answer: 'fann', emoji: '🏠' },
+      { part1: 'Hunden', part2: 'över staketet.', answer: 'hoppade', emoji: '🐕' },
+      { part1: 'Katten', part2: 'musen.', answer: 'tog', emoji: '🐈' },
+      { part1: 'Jag', part2: 'vatten ur glaset.', answer: 'drack', emoji: '🥛' },
+      { part1: 'Mamma', part2: 'mat i köket.', answer: 'lagade', emoji: '🍳' },
+      { part1: 'Han', part2: 'ett brev till mormor.', answer: 'skrev', emoji: '✉️' },
+      { part1: 'Bollen', part2: 'ner i vattnet.', answer: 'föll', emoji: '⚽' },
+      { part1: 'Vi', part2: 'på en stol.', answer: 'satt', emoji: '🪑' },
+      { part1: 'Jag', part2: 'en tröja på mig.', answer: 'hade', emoji: '👕' }
     ],
     2: [ 
-      { part1: 'Jag har', part2: 'en väldigt spännande bok.', answer: 'läst', wrong: 'läsit', emoji: '📖' },
-      { part1: 'Vet du vad som har', part2: 'här inne?', answer: 'hänt', wrong: 'händit', emoji: '🤔' },
-      { part1: 'Mamma har', part2: 'nya byxor till mig.', answer: 'köpt', wrong: 'köpit', emoji: '🛍️' },
-      { part1: 'Vi har', part2: 'ett högt torn.', answer: 'byggt', wrong: 'byggit', emoji: '🧱' },
-      { part1: 'Jag', part2: 'inte vad du menade.', answer: 'förstod', wrong: 'förstådde', emoji: '🤷' },
-      { part1: 'Han', part2: 'sig på knät.', answer: 'slog', wrong: 'slådde', emoji: '🩹' },
-      { part1: 'Hunden', part2: 'pinnen i munnen.', answer: 'bar', wrong: 'bärde', emoji: '🐕' },
-      { part1: 'Fågeln', part2: 'högt upp i luften.', answer: 'flög', wrong: 'flygde', emoji: '☁️' },
-      { part1: 'Jag', part2: 'glaset på bordet.', answer: 'ställde', wrong: 'stådde', emoji: '🥤' },
-      { part1: 'Han', part2: 'och väntade länge.', answer: 'stod', wrong: 'stådde', emoji: '🧍' },
-      { part1: 'Vi', part2: 'runt i en ring.', answer: 'sprang', wrong: 'springde', emoji: '🏃' },
-      { part1: 'Solen', part2: 'starkt igår.', answer: 'sken', wrong: 'skinade', emoji: '☀️' },
-      { part1: 'Kompisen', part2: 'över en sten.', answer: 'snubblade', wrong: 'snubblde', emoji: '🤕' },
-      { part1: 'Jag', part2: 'om en mardröm.', answer: 'drömde', wrong: 'drömmade', emoji: '💭' },
-      { part1: 'Han', part2: 'hela vägen hem.', answer: 'grät', wrong: 'gråtade', emoji: '😢' },
-      { part1: 'Pappa', part2: 'nycklarna.', answer: 'tappade', wrong: 'tappde', emoji: '🔑' },
-      { part1: 'Bilen', part2: 'väldigt snabbt.', answer: 'körde', wrong: 'kördade', emoji: '🏎️' },
-      { part1: 'Trädet', part2: 'i vinden.', answer: 'vajade', wrong: 'vajde', emoji: '🌳' },
-      { part1: 'Vi', part2: 'högt av skämtet.', answer: 'skrattade', wrong: 'skrattde', emoji: '😂' },
-      { part1: 'Han', part2: 'att det var sant.', answer: 'ljög', wrong: 'ljugade', emoji: '🤥' },
-      { part1: 'Vi', part2: 'en stor grop.', answer: 'grävde', wrong: 'grävade', emoji: '🕳️' },
-      { part1: 'Isen', part2: 'i värmen.', answer: 'smälte', wrong: 'smältade', emoji: '🧊' }
+      { part1: 'Jag har', part2: 'en väldigt spännande bok.', answer: 'läst', emoji: '📖' },
+      { part1: 'Vet du vad som har', part2: 'här inne?', answer: 'hänt', emoji: '🤔' },
+      { part1: 'Mamma har', part2: 'nya byxor till mig.', answer: 'köpt', emoji: '🛍️' },
+      { part1: 'Vi har', part2: 'ett högt torn.', answer: 'byggt', emoji: '🧱' },
+      { part1: 'Jag', part2: 'inte vad du menade.', answer: 'förstod', emoji: '🤷' },
+      { part1: 'Han', part2: 'sig på knät.', answer: 'slog', emoji: '🩹' },
+      { part1: 'Hunden', part2: 'pinnen i munnen.', answer: 'bar', emoji: '🐕' },
+      { part1: 'Fågeln', part2: 'högt upp i luften.', answer: 'flög', emoji: '☁️' },
+      { part1: 'Jag', part2: 'glaset på bordet.', answer: 'ställde', emoji: '🥤' },
+      { part1: 'Han', part2: 'och väntade länge.', answer: 'stod', emoji: '🧍' },
+      { part1: 'Vi', part2: 'runt i en ring.', answer: 'sprang', emoji: '🏃' },
+      { part1: 'Solen', part2: 'starkt igår.', answer: 'sken', emoji: '☀️' },
+      { part1: 'Kompisen', part2: 'över en sten.', answer: 'snubblade', emoji: '🤕' },
+      { part1: 'Jag', part2: 'om en mardröm.', answer: 'drömde', emoji: '💭' },
+      { part1: 'Han', part2: 'hela vägen hem.', answer: 'grät', emoji: '😢' },
+      { part1: 'Pappa', part2: 'nycklarna.', answer: 'tappade', emoji: '🔑' },
+      { part1: 'Bilen', part2: 'väldigt snabbt.', answer: 'körde', emoji: '🏎️' },
+      { part1: 'Trädet', part2: 'i vinden.', answer: 'vajade', emoji: '🌳' },
+      { part1: 'Vi', part2: 'högt av skämtet.', answer: 'skrattade', emoji: '😂' },
+      { part1: 'Han', part2: 'att det var sant.', answer: 'ljög', emoji: '🤥' },
+      { part1: 'Vi', part2: 'en stor grop.', answer: 'grävde', emoji: '🕳️' },
+      { part1: 'Isen', part2: 'i värmen.', answer: 'smälte', emoji: '🧊' }
     ],
     3: [ 
-      { part1: 'Kan du hjälpa mig att knyta', part2: '?', answer: 'skorna', wrong: 'skoren', emoji: '👟' },
-      { part1: 'Jag fryser jättemycket om mina', part2: '.', answer: 'öron', wrong: 'öronar', emoji: '👂' },
-      { part1: 'Jag tvättade mina smutsiga', part2: '.', answer: 'händer', wrong: 'händerna', emoji: '👐' },
-      { part1: 'I huset fanns det tre små', part2: '.', answer: 'möss', wrong: 'mössar', emoji: '🐁' },
-      { part1: 'Människan har två', part2: '.', answer: 'fötter', wrong: 'föttar', emoji: '👣' },
-      { part1: 'I boken fanns det många', part2: '.', answer: 'böcker', wrong: 'bokar', emoji: '📚' },
-      { part1: 'På gården stod två', part2: '.', answer: 'män', wrong: 'mannar', emoji: '👨' },
-      { part1: 'Jag borstade mina', part2: '.', answer: 'tänder', wrong: 'tandrar', emoji: '🦷' },
-      { part1: 'I skogen växte många', part2: '.', answer: 'träd', wrong: 'trädar', emoji: '🌲' },
-      { part1: 'Vi har tre', part2: 'hemma.', answer: 'barn', wrong: 'barnar', emoji: '🧒' }, 
-      { part1: 'Hon köpte fyra', part2: 'i affären.', answer: 'äpplen', wrong: 'äpplar', emoji: '🍎' },
-      { part1: 'Hönan lade fem', part2: 'igår.', answer: 'ägg', wrong: 'äggar', emoji: '🥚' },
-      { part1: 'Vi såg många', part2: 'på himlen.', answer: 'moln', wrong: 'molnar', emoji: '☁️' }, 
-      { part1: 'Gårdens', part2: 'åt gräs.', answer: 'får', wrong: 'fårar', emoji: '🐑' },
-      { part1: 'Vi plockade många', part2: '.', answer: 'bär', wrong: 'bärar', emoji: '🍓' },
-      { part1: 'I sjön simmade tre', part2: '.', answer: 'gäss', wrong: 'gåsar', emoji: '🦢' },
-      { part1: 'Jag ritade två', part2: '.', answer: 'ögon', wrong: 'ögor', emoji: '👀' }
+      { part1: 'Kan du hjälpa mig att knyta', part2: '?', answer: 'skorna', emoji: '👟' },
+      { part1: 'Jag fryser jättemycket om mina', part2: '.', answer: 'öron', emoji: '👂' },
+      { part1: 'Jag tvättade mina smutsiga', part2: '.', answer: 'händer', emoji: '👐' },
+      { part1: 'I huset fanns det tre små', part2: '.', answer: 'möss', emoji: '🐁' },
+      { part1: 'Människan har två', part2: '.', answer: 'fötter', emoji: '👣' },
+      { part1: 'I boken fanns det många', part2: '.', answer: 'böcker', emoji: '📚' },
+      { part1: 'På gården stod två', part2: '.', answer: 'män', emoji: '👨' },
+      { part1: 'Jag borstade mina', part2: '.', answer: 'tänder', emoji: '🦷' },
+      { part1: 'I skogen växte många', part2: '.', answer: 'träd', emoji: '🌲' },
+      { part1: 'Vi har tre', part2: 'hemma.', answer: 'barn', emoji: '🧒' }, 
+      { part1: 'Hon köpte fyra', part2: 'i affären.', answer: 'äpplen', emoji: '🍎' },
+      { part1: 'Hönan lade fem', part2: 'igår.', answer: 'ägg', emoji: '🥚' },
+      { part1: 'Vi såg många', part2: 'på himlen.', answer: 'moln', emoji: '☁️' }, 
+      { part1: 'Gårdens', part2: 'åt gräs.', answer: 'får', emoji: '🐑' },
+      { part1: 'Vi plockade många', part2: '.', answer: 'bär', emoji: '🍓' },
+      { part1: 'I sjön simmade tre', part2: '.', answer: 'gäss', emoji: '🦢' },
+      { part1: 'Jag ritade två', part2: '.', answer: 'ögon', emoji: '👀' }
     ]
   };
 
   const generateQuestion = (lvl) => {
     const list = questions[lvl];
     const q = list[Math.floor(Math.random() * list.length)];
-    const isAnswerFirst = Math.random() > 0.5;
-    const options = isAnswerFirst ? [q.answer, q.wrong] : [q.wrong, q.answer];
-    
-    setCurrentQ({ ...q, options, correctIdx: isAnswerFirst ? 0 : 1 });
+    setCurrentQ(q);
+    setLastHeard(""); // Nollställ vad datorn hörde senast
     speakText(`${q.part1} ... ${q.part2}`);
   };
 
@@ -1460,18 +1460,66 @@ const GrammarGame = () => {
     generateQuestion(selectedLevel);
   };
 
+  // --- RÖSTIGENKÄNNING ---
+  const startListening = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+    if (!SpeechRecognition) {
+      alert("Din webbläsare stöder inte röstigenkänning. Testa att använda Google Chrome eller Safari!");
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'sv-SE';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      setIsListening(true);
+      setLastHeard("");
+    };
+
+    recognition.onresult = (event) => {
+      const speechResult = event.results[0][0].transcript.toLowerCase().trim();
+      setLastHeard(speechResult);
+      checkVoiceAnswer(speechResult);
+    };
+
+    recognition.onerror = (event) => {
+      setIsListening(false);
+      console.error("Speech error", event.error);
+      if (event.error === 'not-allowed') {
+        alert("Du måste tillåta mikrofonen i webbläsaren för att spela!");
+      } else {
+        setLastHeard("Kunde inte höra dig...");
+        setTimeout(() => setLastHeard(""), 2000);
+      }
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognition.start();
+  };
+
+  const checkVoiceAnswer = (spokenText) => {
+    // Vi kollar om hans svar *innehåller* rätt ord, eftersom Speech API ibland
+    // hör småord (t.ex. om han säger "han gav" istället för bara "gav").
+    const targetWord = currentQ.answer.toLowerCase();
+    
+    if (spokenText.includes(targetWord)) {
+      handleCorrect();
+    } else {
+      handleWrong(spokenText);
+    }
+  };
+
   const handleCorrect = () => {
     if (successAudio.current) successAudio.current.play().catch(()=>{});
     
-    // Gör knappen lysande grön
-    setCorrectIdxAnim(currentQ.correctIdx);
-    
-    // Pausa och visa sedan hela meningen
-    setTimeout(() => {
-      setCorrectIdxAnim(null);
-      setShowExp(true);
-      speakText(`${currentQ.part1} ${currentQ.answer} ${currentQ.part2}`);
-    }, 800);
+    setShowExp(true);
+    speakText(`${currentQ.part1} ${currentQ.answer} ${currentQ.part2}`);
   };
 
   const handleNextQuestion = () => {
@@ -1479,7 +1527,7 @@ const GrammarGame = () => {
     const newStreak = streak + 1;
     setStreak(newStreak);
     
-    if (newStreak >= 10) {  // <-- Ändrat från 5 till 10
+    if (newStreak >= 10) { 
       const nextLvl = level < 3 ? level + 1 : 3;
       saveProgress(nextLvl);
       if (levelUpAudio.current) levelUpAudio.current.play().catch(()=>{});
@@ -1489,12 +1537,11 @@ const GrammarGame = () => {
     }
   };
 
-  const handleWrong = (idx) => {
-    if (showExp) return;
+  const handleWrong = (spokenText) => {
     if (failAudio.current) failAudio.current.play().catch(()=>{});
-    setShakeIdx(idx);
-    setTimeout(() => setShakeIdx(null), 500);
-    speakText("Prova det andra ordet!");
+    setShake(true);
+    setTimeout(() => setShake(false), 500);
+    speakText(`Jag hörde ${spokenText}. Försök igen!`);
   };
 
   return (
@@ -1503,10 +1550,10 @@ const GrammarGame = () => {
       {/* --- START SKÄRM --- */}
       {gameState === 'start' && (
         <div className="py-8 relative z-10">
-          <PremiumEmoji emoji="🔧" className="w-24 h-24 mx-auto mb-6 drop-shadow-[0_0_15px_rgba(255,255,255,0.4)]" />
+          <PremiumEmoji emoji="🎙️" className="w-24 h-24 mx-auto mb-6 drop-shadow-[0_0_15px_rgba(255,255,255,0.4)]" />
           <h2 className="text-3xl font-black text-white uppercase tracking-widest mb-2 text-shadow-sm">Mening-Fixaren</h2>
           <p className="text-orange-200 font-bold text-sm mb-8 px-4">
-            {unlockedLevel < 3 ? "Du måste träna på detta mer! Kör en stund varje dag." : "Snyggt jobbat! Men du måste spela för att hålla kunskapen vid liv."}
+            Läs meningen och använd mikrofonen för att säga ordet som saknas!
           </p>
           
           <div className="flex flex-col gap-3 max-w-xs mx-auto mb-6 px-2">
@@ -1556,30 +1603,20 @@ const GrammarGame = () => {
             <div className="flex items-center gap-2 sm:gap-4 shrink-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <PremiumEmoji emoji="🔥" className="w-5 h-5 sm:w-6 sm:h-6 drop-shadow-md" />
-                
-                {/* Lyxig 3D Gamer XP-Mätare */}
                 <div className="relative w-16 sm:w-32 h-4 sm:h-5 bg-black/60 rounded-full overflow-hidden shadow-[inset_0_3px_6px_rgba(0,0,0,0.5)] border border-white/10 p-[2px]">
                   <div className={`absolute inset-0 bg-amber-500/10 ${streak > 0 ? 'animate-pulse' : ''}`}></div>
                   <motion.div 
                     initial={{ width: 0 }}
-                    animate={{ width: `${(streak / 5) * 100}%` }}
+                    animate={{ width: `${(streak / 10) * 100}%` }}
                     transition={{ type: "spring", stiffness: 60, damping: 12 }}
                     className="relative h-full bg-gradient-to-r from-orange-600 via-amber-500 to-yellow-300 rounded-full shadow-[0_0_12px_rgba(251,191,36,0.8)] overflow-hidden"
                   >
                     <div className="absolute top-0 left-0 right-0 h-[45%] bg-gradient-to-b from-white/60 to-transparent"></div>
-                    <div className="absolute top-0 right-0 bottom-0 w-8 bg-gradient-to-l from-white/80 to-transparent animate-pulse blur-[1px]"></div>
                   </motion.div>
-                  <div className="absolute inset-y-0 left-0 w-full flex justify-evenly pointer-events-none opacity-50">
-                    <div className="w-px h-full bg-black shadow-[1px_0_0_rgba(255,255,255,0.2)]"></div>
-                    <div className="w-px h-full bg-black shadow-[1px_0_0_rgba(255,255,255,0.2)]"></div>
-                    <div className="w-px h-full bg-black shadow-[1px_0_0_rgba(255,255,255,0.2)]"></div>
-                    <div className="w-px h-full bg-black shadow-[1px_0_0_rgba(255,255,255,0.2)]"></div>
-                  </div>
                 </div>
-
                 <div className="flex items-baseline gap-0.5">
                   <span className="text-amber-400 font-black text-sm sm:text-lg drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]">{streak}</span>
-                  <span className="text-orange-200/50 font-bold text-[10px] sm:text-xs">/5</span>
+                  <span className="text-orange-200/50 font-bold text-[10px] sm:text-xs">/10</span>
                 </div>
               </div>
               
@@ -1593,50 +1630,59 @@ const GrammarGame = () => {
             <PremiumEmoji emoji={currentQ.emoji} className="w-24 h-24 mb-4 drop-shadow-lg" />
             
             {showExp ? (
-              <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex flex-col items-center justify-center bg-orange-900/60 border-4 border-orange-300 p-5 sm:p-6 rounded-3xl w-full shadow-inner backdrop-blur-md">
+              <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex flex-col items-center justify-center bg-emerald-900/60 border-4 border-emerald-400 p-5 sm:p-6 rounded-3xl w-full shadow-inner backdrop-blur-md">
+                <PremiumEmoji emoji="🌟" className="w-16 h-16 mb-2" />
+                <h3 className="text-2xl font-black text-white uppercase tracking-wider mb-2">Helt Rätt!</h3>
                 <button onClick={() => speakText(`${currentQ.part1} ${currentQ.answer} ${currentQ.part2}`)} className="text-xl sm:text-3xl font-black text-white leading-relaxed drop-shadow-md mb-6 active:scale-95 transition-all text-center flex flex-col items-center gap-4">
-                  <span>{currentQ.part1} <span className="text-amber-300 underline decoration-4 underline-offset-4">{currentQ.answer}</span> {currentQ.part2}</span>
+                  <span>{currentQ.part1} <span className="text-emerald-300 underline decoration-4 underline-offset-4">{currentQ.answer}</span> {currentQ.part2}</span>
                   <PremiumEmoji emoji="🔊" className="w-8 h-8 sm:w-10 sm:h-10 drop-shadow-md" />
                 </button>
                 <motion.button
                   whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
                   onClick={handleNextQuestion}
-                  className="bg-white text-orange-900 px-6 sm:px-8 py-3 sm:py-4 rounded-2xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-3 w-full sm:w-auto"
+                  className="bg-white text-emerald-900 px-6 sm:px-8 py-3 sm:py-4 rounded-2xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-3 w-full sm:w-auto"
                 >
                   Nästa fråga <PremiumEmoji emoji="➡️" className="w-5 h-5 sm:w-6 sm:h-6" />
                 </motion.button>
               </motion.div>
             ) : (
-              <>
+              <motion.div animate={shake ? { x: [-10, 10, -10, 10, 0] } : {}} transition={{ duration: 0.4 }} className="w-full">
                 <button onClick={() => speakText(`${currentQ.part1} ... ${currentQ.part2}`)} className="w-full bg-white/10 px-4 sm:px-6 py-5 sm:py-6 rounded-3xl border border-white/20 mb-8 active:scale-95 transition-transform shadow-inner flex flex-col items-center gap-4">
                   <span className="text-lg sm:text-2xl font-black text-white leading-relaxed drop-shadow-md text-center">
-                    {currentQ.part1} <span className="inline-block w-12 sm:w-16 border-b-4 border-dashed border-orange-300 mx-1 sm:mx-2"></span> {currentQ.part2}
+                    {currentQ.part1} <span className="inline-block w-16 sm:w-20 border-b-4 border-dashed border-orange-300 mx-1 sm:mx-2"></span> {currentQ.part2}
                   </span>
                   <PremiumEmoji emoji="🔊" className="w-8 h-8 sm:w-10 sm:h-10 drop-shadow-md" />
                 </button>
 
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 w-full">
-                  {currentQ.options.map((opt, idx) => (
-                    <motion.button
-                      key={idx}
-                      animate={shakeIdx === idx ? { x: [-8, 8, -8, 8, 0] } : {}}
-                      transition={{ duration: 0.3 }}
-                      whileHover={{ scale: 1.03 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => idx === currentQ.correctIdx ? handleCorrect() : handleWrong(idx)}
-                      className={`flex flex-col items-center justify-center py-5 sm:py-6 rounded-2xl border-4 shadow-lg transition-all duration-300 ${
-                        shakeIdx === idx 
-                          ? 'bg-red-500 border-red-600 text-white' 
-                          : correctIdxAnim === idx 
-                            ? 'bg-emerald-500 border-emerald-600 text-white scale-105 shadow-[0_0_20px_rgba(16,185,129,0.6)]' 
-                            : 'bg-white border-orange-200 hover:border-orange-400'
-                      }`}
-                    >
-                      <span className={`text-lg sm:text-2xl font-black uppercase tracking-wider ${shakeIdx === idx || correctIdxAnim === idx ? 'text-white' : 'text-slate-800'}`}>{opt}</span>
-                    </motion.button>
-                  ))}
+                {/* --- RÖST-KNAPPEN --- */}
+                <div className="flex flex-col items-center justify-center bg-black/10 p-6 rounded-3xl border border-white/10">
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={startListening}
+                    disabled={isListening}
+                    className={`relative flex items-center justify-center w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 shadow-xl transition-all duration-300 ${
+                      isListening 
+                        ? 'bg-red-500 border-red-300 animate-pulse shadow-[0_0_30px_rgba(239,68,68,0.8)]' 
+                        : 'bg-gradient-to-b from-orange-400 to-amber-500 border-white hover:border-amber-200'
+                    }`}
+                  >
+                    <span className="text-4xl sm:text-5xl">{isListening ? '👂' : '🎙️'}</span>
+                  </motion.button>
+                  
+                  <div className="mt-4 h-8 flex items-center justify-center">
+                    {isListening ? (
+                      <span className="text-white font-black uppercase tracking-widest text-sm animate-pulse">Lyssnar...</span>
+                    ) : lastHeard ? (
+                      <span className="text-orange-200 font-bold bg-black/30 px-4 py-1.5 rounded-full text-sm flex items-center gap-2">
+                        Jag hörde: <span className="text-white italic">"{lastHeard}"</span>
+                      </span>
+                    ) : (
+                      <span className="text-orange-200 font-bold text-sm">Klicka och säg ordet som saknas!</span>
+                    )}
+                  </div>
                 </div>
-              </>
+              </motion.div>
             )}
           </div>
         </div>
@@ -1668,6 +1714,7 @@ const GrammarGame = () => {
     </div>
   );
 };
+
 // --- TRÄNINGS-STREAK (Visas ovanför spelen) ---
 const TrainingStreakCard = () => {
   const [streak, setStreak] = useState(0);
