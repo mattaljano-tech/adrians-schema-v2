@@ -22,7 +22,8 @@ const AdminTab = ({ activities, bankBalance, bankStreak, dailyMessage, dailyImag
   const [password, setPassword] = useState('');
   const [shake, setShake] = useState(false); 
   
-  const SECRET_PASSWORD = "sevil";
+  // Lösenordet lagras bara som SHA-256-hash, inte i klartext.
+  const PASSWORD_HASH = "cd39efa9bea8524f14893163776592abf860cd326d95bfc9874f02e75a3d078c";
   const appId = 'test-schema-v2';
 
   // --- FORMULÄR-STATES ---
@@ -124,8 +125,14 @@ const AdminTab = ({ activities, bankBalance, bankStreak, dailyMessage, dailyImag
     return () => unsubFav();
   }, [isUnlocked]);
 
-  const handleUnlock = () => {
-    if (password.toLowerCase() === SECRET_PASSWORD) {
+  const sha256 = async (text) => {
+    const bytes = new TextEncoder().encode(text);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+  };
+
+  const handleUnlock = async () => {
+    if ((await sha256(password.toLowerCase())) === PASSWORD_HASH) {
       setIsUnlocked(true);
     } else {
       setShake(true);
