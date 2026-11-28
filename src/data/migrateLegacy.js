@@ -65,6 +65,7 @@ export async function migrateLegacyAdrian(familyId) {
   const config = buildChildConfig({ name: bank.childName || 'Adrian' });
   config.profile.parentDisplayName = bank.adminName || config.profile.parentDisplayName;
   config.profile.bedtime = bank.bedtime || config.profile.bedtime;
+  config.migratedFrom = LEGACY_APP_ID;
   config.quests = adrianQuests;
   config.shop = adrianShop;
   config.daily = { message: bank.dailyMessage || '', image: bank.dailyImage || null };

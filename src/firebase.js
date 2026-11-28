@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getFirestore, enableIndexedDbPersistence } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
 import { getMessaging, isSupported } from "firebase/messaging"; // <--- Lade till isSupported
 
 const firebaseConfig = {
@@ -21,7 +22,9 @@ try {
   console.log("Offline-läge kunde inte aktiveras just nu", err);
 }
 
-export { db };
+const auth = getAuth(app);
+
+export { app, db, auth };
 
 // --- SÄKER INLÄSNING AV NOTISER ---
 // Om enheten stöder notiser, aktivera det. Annars, låt bli (så appen inte kraschar).
