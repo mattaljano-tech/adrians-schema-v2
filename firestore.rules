@@ -1,0 +1,136 @@
+rules_version = '2';
+
+// =============================================================================
+// SÄKERHETSREGLER – Familjeschema
+// -----------------------------------------------------------------------------
+// Grundprincip: en familj ser bara sin egen data.
+//  * Föräldrar loggar in med riktigt konto och listas i families/{f}.parentUids.
+//  * Barnets enhet loggar in anonymt och kopplas till ETT barn med en engångskod.
+//    Den får läsa barnets inställningar och schema, men inte ändra dem.
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Hjälpfunktioner ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isRealAccount() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+    function isParent(familyId) {
+      return isRealAccount()
+        && request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.parentUids;
+    }
+    function isChildDevice(familyId, childId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/families/$(familyId)/children/$(childId)/devices/$(request.auth.uid));
+    }
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // ---------- Förälderns egen användarpost ----------
+    match /users/{uid} {
+      allow read, write: if isRealAccount() && request.auth.uid == uid;
+    }
+
+    // ---------- Familjen ----------
+    match /families/{familyId} {
+      allow read: if isParent(familyId);
+
+      allow create: if isRealAccount()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.parentUids == [request.auth.uid];
+
+      // Vanlig ändring av en förälder (ägaren kan inte bytas).
+      allow update: if isParent(familyId)
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+
+      // En ny förälder går med via en giltig inbjudningskod.
+      allow update: if isRealAccount()
+        && onlyChanges(['parentUids', 'joinCode'])
+        && request.resource.data.parentUids == resource.data.parentUids.concat([request.auth.uid])
+        && get(/databases/$(database)/documents/parentInvites/$(request.resource.data.joinCode)).data.familyId == familyId
+        && get(/databases/$(database)/documents/parentInvites/$(request.resource.data.joinCode)).data.expiresAt > request.time;
+
+      allow delete: if isRealAccount() && resource.data.ownerUid == request.auth.uid;
+
+      // ---------- Barnen ----------
+      match /children/{childId} {
+        // Inställningarna (kopian av grundmallen): bara föräldrar ändrar.
+        allow read: if isParent(familyId) || isChildDevice(familyId, childId);
+        allow write: if isParent(familyId);
+
+        // Saldo, streaks, nivåer – ändras när barnet använder appen.
+        match /state/{docId} {
+          allow read, write: if isParent(familyId) || isChildDevice(familyId, childId);
+        }
+
+        // Schemat: föräldrar ändrar, barnet får bara bocka av.
+        match /schedule/{itemId} {
+          allow read: if isParent(familyId) || isChildDevice(familyId, childId);
+          allow write: if isParent(familyId);
+          allow update: if isChildDevice(familyId, childId)
+            && onlyChanges(['completed', 'completedAt']);
+        }
+
+        // Barnets kopplade enheter.
+        match /devices/{deviceUid} {
+          allow read: if isParent(familyId) || request.auth.uid == deviceUid;
+
+          // Enheten kopplar sig själv med en giltig, oanvänd kod för just detta barn.
+          allow create: if signedIn()
+            && request.auth.uid == deviceUid
+            && get(/databases/$(database)/documents/deviceLinks/$(request.resource.data.linkCode)).data.familyId == familyId
+            && get(/databases/$(database)/documents/deviceLinks/$(request.resource.data.linkCode)).data.childId == childId
+            && get(/databases/$(database)/documents/deviceLinks/$(request.resource.data.linkCode)).data.usedBy == null
+            && get(/databases/$(database)/documents/deviceLinks/$(request.resource.data.linkCode)).data.expiresAt > request.time;
+
+          allow update: if request.auth.uid == deviceUid && onlyChanges(['fcmTokens', 'name']);
+          allow delete: if isParent(familyId) || request.auth.uid == deviceUid;
+        }
+
+        // Logg (köp, klarade uppdrag) som föräldern kan följa.
+        match /events/{eventId} {
+          allow read: if isParent(familyId);
+          allow create: if isParent(familyId) || isChildDevice(familyId, childId);
+          allow delete: if isParent(familyId);
+        }
+      }
+    }
+
+    // ---------- Engångskoder för barnets enhet ----------
+    match /deviceLinks/{code} {
+      allow get: if signedIn();          // man måste kunna koden – listning är avstängd
+      allow list: if false;
+      allow create: if isParent(request.resource.data.familyId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.usedBy == null;
+      // Markeras som använd av enheten som just kopplat sig.
+      allow update: if signedIn()
+        && resource.data.usedBy == null
+        && onlyChanges(['usedBy'])
+        && request.resource.data.usedBy == request.auth.uid
+        && exists(/databases/$(database)/documents/families/$(resource.data.familyId)/children/$(resource.data.childId)/devices/$(request.auth.uid));
+      allow delete: if isRealAccount() && resource.data.createdBy == request.auth.uid;
+    }
+
+    // ---------- Inbjudningar för en till förälder ----------
+    match /parentInvites/{code} {
+      allow get: if isRealAccount();
+      allow list: if false;
+      allow create: if isParent(request.resource.data.familyId)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if isParent(resource.data.familyId);
+    }
+
+    // ---------- TILLFÄLLIGT: gamla Adrians-schema ----------
+    // Den nuvarande appen använder fortfarande dessa sökvägar. Ta bort blocket
+    // när allt är flyttat till families/ (efter steg 4).
+    match /artifacts/{document=**} {
+      allow read, write: if signedIn();
+    }
+  }
+}
